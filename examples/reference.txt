@@ -1,0 +1,4 @@
+The service supports English.
+Customers can request refunds within 30 days.
+The service launched in 2023.
+The usage limit is 10 users.
