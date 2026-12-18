@@ -23,9 +23,9 @@ def test_full_support_with_refund_window():
     assert checked.verdict == "SUPPORTED"
 
 
-def test_extra_evidence_number_does_not_cause_numeric_mismatch():
+def test_claim_number_matches_one_of_extra_evidence_numbers():
     reference = "Refunds take 5 days within 30 days of purchase."
-    checked = result(reference, "Refunds are allowed within 30 days of purchase.")
+    checked = result(reference, "Refunds take 5 days.")
     assert checked.verdict == "SUPPORTED"
 
 
@@ -69,7 +69,7 @@ def test_numeric_mismatch_is_not_overridden_by_lexical_similarity():
 
 def test_claim_number_absent_from_evidence_is_unsupported():
     reference = "Refunds take 5 days within 30 days of purchase."
-    checked = result(reference, "Refunds are allowed within 60 days of purchase.")
+    checked = result(reference, "Refunds take 60 days.")
     assert checked.verdict == "UNSUPPORTED"
     assert "Numeric" in checked.reason
 

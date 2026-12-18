@@ -4,6 +4,8 @@ A small deterministic Python application that checks sentence-level claims in an
 
 It reports `SUPPORTED`, `UNSUPPORTED`, or `PARTIALLY_SUPPORTED`, along with selected reference evidence and a short explanation. It uses only Python standard-library code at runtime; pytest is used for tests.
 
+Live demo: https://harshrew-bit.github.io/groundedness-checker/ (static page in `docs/`, a JavaScript port of the checker; the Python package is the tested reference implementation)
+
 ## Run
 
 Python 3.10 or newer is required. Install the test dependency with:

@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Groundedness Checker: live demo</title>
+<meta name="description" content="Paste a policy document and an AI answer. The checker marks which claims the document supports. Deterministic, runs in your browser.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f5f6f8;
+    --panel: #ffffff;
+    --ink: #1b2330;
+    --muted: #5b6678;
+    --rule: #d9dde4;
+    --accent: #1f4fd8;
+    --ok: #17703a;
+    --ok-bg: #e4f4ea;
+    --no: #b3261e;
+    --no-bg: #fbe7e5;
+    --mid: #8a5a00;
+    --mid-bg: #fdf0d2;
+    --focus: #1f4fd8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #11151c;
+      --panel: #1a202b;
+      --ink: #e7ebf2;
+      --muted: #9aa5b8;
+      --rule: #2e3646;
+      --accent: #8fb0ff;
+      --ok: #6fd69a;
+      --ok-bg: #15301f;
+      --no: #ff9a92;
+      --no-bg: #3a1b19;
+      --mid: #f0c56a;
+      --mid-bg: #3a2c0c;
+      --focus: #8fb0ff;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-padding-top: 1rem; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 68rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+  h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 .5rem; letter-spacing: -0.01em; }
+  .lede { max-width: 42rem; color: var(--muted); margin: 0 0 1.5rem; }
+  .lede a, footer a { color: var(--accent); }
+  .presets { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: 1.25rem; }
+  .presets span { color: var(--muted); font-size: .9rem; margin-right: .25rem; }
+  button {
+    font: inherit; cursor: pointer; border-radius: 6px;
+    border: 1px solid var(--rule); background: var(--panel); color: var(--ink);
+    padding: .4rem .75rem;
+  }
+  button:hover { border-color: var(--accent); }
+  button:focus-visible, textarea:focus-visible, a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; padding: .55rem 1.25rem; }
+  @media (prefers-color-scheme: dark) { button.primary { color: #0b1220; } }
+  .inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  @media (max-width: 46rem) { .inputs { grid-template-columns: 1fr; } }
+  label { display: block; font-weight: 600; margin-bottom: .35rem; }
+  .hint { font-weight: 400; color: var(--muted); font-size: .875rem; }
+  textarea {
+    width: 100%; min-height: 11rem; resize: vertical;
+    padding: .75rem .85rem; border-radius: 6px;
+    border: 1px solid var(--rule); background: var(--panel); color: var(--ink);
+    font: 1rem/1.55 Georgia, "Times New Roman", serif;
+  }
+  .actions { margin: 1rem 0 1.75rem; display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }
+  .summary { color: var(--muted); }
+  ol.claims { list-style: none; margin: 0; padding: 0; }
+  .claim { background: var(--panel); border: 1px solid var(--rule); border-left-width: 6px; border-radius: 6px; padding: .9rem 1rem; margin-bottom: .75rem; }
+  .claim.SUPPORTED { border-left-color: var(--ok); }
+  .claim.UNSUPPORTED { border-left-color: var(--no); }
+  .claim.PARTIALLY_SUPPORTED { border-left-color: var(--mid); }
+  .claim-text { font: 1.05rem/1.5 Georgia, "Times New Roman", serif; margin: 0 0 .5rem; }
+  .badge { display: inline-block; font-weight: 700; font-size: .875rem; padding: .1rem .55rem; border-radius: 4px; }
+  .SUPPORTED .badge { background: var(--ok-bg); color: var(--ok); }
+  .UNSUPPORTED .badge { background: var(--no-bg); color: var(--no); }
+  .PARTIALLY_SUPPORTED .badge { background: var(--mid-bg); color: var(--mid); }
+  .reason { margin: .5rem 0 0; color: var(--muted); font-size: .9rem; }
+  .evidence { margin: .5rem 0 0; padding: 0; list-style: none; }
+  .evidence li { border-left: 3px solid var(--rule); padding-left: .65rem; margin-top: .3rem; font: .95rem/1.45 Georgia, "Times New Roman", serif; }
+  .evidence .lbl { display: block; font: .8rem system-ui, sans-serif; color: var(--muted); margin-top: .5rem; }
+  .empty { color: var(--muted); }
+  footer { margin-top: 2.5rem; color: var(--muted); font-size: .9rem; max-width: 46rem; }
+  footer p { margin: .4rem 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Is the AI answer grounded in the policy?</h1>
+  <p class="lede">Paste a reference document and an AI answer. The checker splits the answer into claims and marks each one supported, unsupported or partially supported by the document. It uses plain string rules, no AI model, and runs in your browser. Source and tests are in the <a href="https://github.com/harshrew-bit/groundedness-checker">GitHub repository</a>.</p>
+
+  <div class="presets" role="group" aria-label="Load an example">
+    <span>Load an example:</span>
+    <button type="button" data-preset="supported">Supported</button>
+    <button type="button" data-preset="unsupported">Unsupported</button>
+    <button type="button" data-preset="partial">Partially supported</button>
+    <button type="button" data-preset="number">Wrong number</button>
+    <button type="button" data-preset="extra">Extra numbers in policy</button>
+  </div>
+
+  <div class="inputs">
+    <div>
+      <label for="reference">Reference document <span class="hint">(one fact per sentence works best)</span></label>
+      <textarea id="reference" spellcheck="false"></textarea>
+    </div>
+    <div>
+      <label for="answer">AI answer</label>
+      <textarea id="answer" spellcheck="false"></textarea>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button type="button" class="primary" id="run">Check answer</button>
+    <span class="summary" id="summary" aria-live="polite"></span>
+  </div>
+
+  <ol class="claims" id="results"></ol>
+
+  <footer>
+    <p>This is a lexical baseline. It can miss paraphrases ("a month" is not "30 days"), does not resolve pronouns, and treats "1,200" and "1200" as different. A semantic entailment model would be the next step.</p>
+    <p>The logic here is a JavaScript port of <code>groundedness_checker/checker.py</code>. The Python version is the one covered by the tests.</p>
+  </footer>
+</main>
+
+<script>
+/* ---- Port of groundedness_checker/checker.py (keep in sync) ---- */
+const STOP_WORDS = new Set(["a","an","and","are","as","at","be","by","for","from","in","is","it","of","on","or","that","the","their","this","to","was","were","which","with"]);
+const NEGATION_WORDS = new Set(["cannot","can't","couldn't","didn't","doesn't","isn't","never","no","not","won't","without"]);
+const TOKEN_RE = /[a-z0-9]+(?:[.'-][a-z0-9]+)?/gi;
+const NUMBER_RE = /(?<currency>[$€£₹])?\s*(?<number>\d+(?:,\d{3})*(?:\.\d+)?)\s*(?<percent>%|percent|percentage)?\s*(?<unit>users?|days?|hours?|minutes?|km|kilometers?|mb|gb|years?)?/gi;
+
+function splitSentences(text) {
+  return text.split(/(?<=[.!?])\s+|[\r\n]+/).map(s => s.trim()).filter(Boolean);
+}
+function trimSpaceDot(s) { return s.replace(/^[ .]+|[ .]+$/g, ""); }
+function splitDetails(sentence) {
+  return sentence.split(/\s+(?:and|but|while)\s+|[,;]/i).map(trimSpaceDot).filter(Boolean);
+}
+function tokens(text) {
+  const normalized = text.replace(/%/g, " percent");
+  const found = normalized.match(TOKEN_RE) || [];
+  return new Set(found.map(t => t.toLowerCase()).filter(t => !STOP_WORDS.has(t)));
+}
+function hasNegation(text) {
+  for (const t of tokens(text)) if (NEGATION_WORDS.has(t)) return true;
+  return false;
+}
+function numericFacts(text) {
+  const facts = [];
+  for (const m of text.matchAll(NUMBER_RE)) {
+    const g = m.groups;
+    facts.push([g.number.replace(/,/g, ""), g.currency || "", g.percent ? "percent" : "", (g.unit || "").toLowerCase()].join("|"));
+  }
+  return facts;
+}
+function isSubset(a, b) { for (const x of a) if (!b.has(x)) return false; return true; }
+function intersectionSize(a, b) { let n = 0; for (const x of a) if (b.has(x)) n++; return n; }
+
+function bestEvidence(detail, referenceSentences) {
+  const detailTokens = tokens(detail);
+  if (detailTokens.size === 0) return [null, 0];
+  let bestSentence = null, bestScore = 0;
+  for (const sentence of referenceSentences) {
+    const score = intersectionSize(detailTokens, tokens(sentence)) / detailTokens.size;
+    if (score > bestScore) { bestSentence = sentence; bestScore = score; }
+  }
+  return [bestSentence, bestScore];
+}
+
+function evaluateDetail(detail, referenceSentences) {
+  const [evidence, score] = bestEvidence(detail, referenceSentences);
+  if (evidence === null) return { text: detail, supported: false, evidence: null, reason: "No reference evidence was found." };
+
+  const detailTokens = tokens(detail);
+  const evidenceTokens = tokens(evidence);
+
+  if (hasNegation(detail) !== hasNegation(evidence))
+    return { text: detail, supported: false, evidence, reason: "The claim and evidence have different negation polarity." };
+
+  const claimNumbers = numericFacts(detail);
+  const evidenceNumbers = numericFacts(evidence);
+  if (claimNumbers.length && evidenceNumbers.length && claimNumbers.some(f => !evidenceNumbers.includes(f)))
+    return { text: detail, supported: false, evidence, reason: "Numeric, date, percentage, currency, or unit values do not match." };
+
+  if (isSubset(detailTokens, evidenceTokens))
+    return { text: detail, supported: true, evidence, reason: "All meaningful claim terms match the evidence." };
+
+  if (score > 0)
+    return { text: detail, supported: false, evidence, reason: "The closest evidence shares words but does not establish every detail." };
+  return { text: detail, supported: false, evidence: null, reason: "No sufficiently relevant evidence was found." };
+}
+
+function checkAnswer(reference, answer) {
+  const referenceSentences = splitSentences(reference);
+  return splitSentences(answer).map(claim => {
+    const details = splitDetails(claim).map(d => evaluateDetail(d, referenceSentences));
+    const supported = details.filter(d => d.supported);
+    const unsupported = details.filter(d => !d.supported);
+    const evidence = [...new Set(details.map(d => d.evidence).filter(Boolean))];
+    let verdict, reason;
+    if (supported.length && unsupported.length) {
+      verdict = "PARTIALLY_SUPPORTED";
+      reason = `${supported.length} factual detail(s) have matching evidence, but ${unsupported.length} detail(s) are unsupported or conflict with it.`;
+    } else if (supported.length) {
+      verdict = "SUPPORTED";
+      reason = "All identifiable factual details have matching evidence, with no detected negation or value mismatch.";
+    } else {
+      verdict = "UNSUPPORTED";
+      reason = [...new Set(details.map(d => d.reason))].join("; ");
+    }
+    return { claim, verdict, evidence, reason };
+  });
+}
+/* ---- end of port ---- */
+
+const EX_REF = "The service supports English.\nCustomers can request refunds within 30 days.\nThe service launched in 2023.\nThe usage limit is 10 users.";
+const PRESETS = {
+  supported:   { reference: EX_REF, answer: "The service supports English." },
+  unsupported: { reference: EX_REF, answer: "The service supports Hindi." },
+  partial:     { reference: EX_REF, answer: "The service launched in 2023, supports English, and supports Hindi." },
+  number:      { reference: EX_REF, answer: "Customers can request refunds within 60 days." },
+  extra:       { reference: "Refunds take 5 days within 30 days of purchase.", answer: "Refunds take 5 days." }
+};
+const LABELS = { SUPPORTED: "Supported", UNSUPPORTED: "Unsupported", PARTIALLY_SUPPORTED: "Partially supported" };
+
+const $ = id => document.getElementById(id);
+
+function render(results) {
+  const list = $("results");
+  list.textContent = "";
+  if (!results.length) {
+    const li = document.createElement("li");
+    li.className = "empty";
+    li.textContent = "No claims found. Type an answer to check.";
+    list.appendChild(li);
+    $("summary").textContent = "";
+    return;
+  }
+  const counts = { SUPPORTED: 0, UNSUPPORTED: 0, PARTIALLY_SUPPORTED: 0 };
+  results.forEach((r, i) => {
+    counts[r.verdict]++;
+    const li = document.createElement("li");
+    li.className = "claim " + r.verdict;
+
+    const text = document.createElement("p");
+    text.className = "claim-text";
+    text.textContent = r.claim;
+
+    const badge = document.createElement("span");
+    badge.className = "badge";
+    badge.textContent = LABELS[r.verdict];
+
+    const reason = document.createElement("p");
+    reason.className = "reason";
+    reason.textContent = r.reason;
+
+    li.append(text, badge, reason);
+
+    if (r.evidence.length) {
+      const lbl = document.createElement("span");
+      lbl.className = "lbl";
+      lbl.textContent = r.verdict === "UNSUPPORTED" ? "Closest reference text" : "Evidence in the reference";
+      const ul = document.createElement("ul");
+      ul.className = "evidence";
+      r.evidence.forEach(e => { const item = document.createElement("li"); item.textContent = e; ul.appendChild(item); });
+      li.append(lbl, ul);
+    }
+    list.appendChild(li);
+  });
+  $("summary").textContent = `${results.length} claim(s): ${counts.SUPPORTED} supported, ${counts.PARTIALLY_SUPPORTED} partially supported, ${counts.UNSUPPORTED} unsupported.`;
+}
+
+function run() { render(checkAnswer($("reference").value, $("answer").value)); }
+
+$("run").addEventListener("click", run);
+document.querySelectorAll("[data-preset]").forEach(btn => btn.addEventListener("click", () => {
+  const p = PRESETS[btn.dataset.preset];
+  $("reference").value = p.reference;
+  $("answer").value = p.answer;
+  run();
+}));
+
+$("reference").value = PRESETS.partial.reference;
+$("answer").value = PRESETS.partial.answer;
+run();
+</script>
+</body>
+</html>
