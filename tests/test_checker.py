@@ -23,6 +23,12 @@ def test_full_support_with_refund_window():
     assert checked.verdict == "SUPPORTED"
 
 
+def test_extra_evidence_number_does_not_cause_numeric_mismatch():
+    reference = "Refunds take 5 days within 30 days of purchase."
+    checked = result(reference, "Refunds are allowed within 30 days of purchase.")
+    assert checked.verdict == "SUPPORTED"
+
+
 def test_multiple_reference_sentences_support_one_claim():
     reference = "The service supports English. It is available in India."
     checked = result(reference, "The service supports English and is available in India.")
@@ -57,6 +63,13 @@ def test_negation_mismatch_is_not_supported():
 
 def test_numeric_mismatch_is_not_overridden_by_lexical_similarity():
     checked = result("The limit is 10 users.", "The limit is 100 users.")
+    assert checked.verdict == "UNSUPPORTED"
+    assert "Numeric" in checked.reason
+
+
+def test_claim_number_absent_from_evidence_is_unsupported():
+    reference = "Refunds take 5 days within 30 days of purchase."
+    checked = result(reference, "Refunds are allowed within 60 days of purchase.")
     assert checked.verdict == "UNSUPPORTED"
     assert "Numeric" in checked.reason
 

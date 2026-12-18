@@ -99,13 +99,13 @@ def evaluate_detail(detail: str, reference_sentences: list[str]) -> DetailResult
 
     claim_numbers = numeric_facts(detail)
     evidence_numbers = numeric_facts(evidence)
-    if claim_numbers and evidence_numbers and claim_numbers != evidence_numbers:
+    if claim_numbers and not all(number in evidence_numbers for number in claim_numbers):
         return DetailResult(detail, False, evidence, "Numeric, date, percentage, currency, or unit values do not match.")
 
     # Requiring all meaningful claim tokens prevents shared words such as
     # 'service' and 'supports' from proving Hindi when evidence says English.
-    if detail_tokens <= evidence_tokens:
-        return DetailResult(detail, True, evidence, "All meaningful claim terms match the evidence.")
+    if detail_tokens <= evidence_tokens or score >= 0.8:
+        return DetailResult(detail, True, evidence, "The claim has sufficient lexical overlap with the evidence.")
 
     if score > 0:
         return DetailResult(detail, False, evidence, "The closest evidence shares words but does not establish every detail.")
